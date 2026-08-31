@@ -1,0 +1,30 @@
+{
+  "$schema": "meta-intent/0.2/state",
+  "id": "dsh-status-bar",
+  "revision": "0.1.0-draft.1",
+  "status": "draft",
+  "document": "STATE.md",
+  "logs": [
+    "../logs/2026-09-01-user-retention-source.md",
+    "../logs/2026-09-01-protocol-0.2-migration.md"
+  ],
+  "protocol": {
+    "id": "meta-intent",
+    "revision": "0.2",
+    "package": "meta-intent",
+    "lock": "locks/protocol-0.2/LOCK.json",
+    "artifactDigest": "sha256:a5ce1e0acacac0e313f3f281256cd79d5d6aa2ba6cf7a5e62af7a385df2539fe",
+    "uri": "https://github.com/sch246/meta-intent.git"
+  },
+  "resources": [
+    {
+      "id": "realization.dsh-status-bar-alpha.2",
+      "kind": "git-repository",
+      "uri": "https://github.com/Starlight-bananice/dsh-status-bar.git",
+      "revision": "128a7f3d1256a003989d5bafc8422829424be662",
+      "scope": "unaccepted alpha.2 realization source; projection keys, local route, event and ledger fields are implementation evidence rather than stable intent"
+    }
+  ],
+  "activeLocks": [],
+  "candidateLocks": []
+}
