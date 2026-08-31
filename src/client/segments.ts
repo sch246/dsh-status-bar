@@ -6,10 +6,12 @@
  */
 
 import type {
-  ConversationSnapshot,
-  JobView,
+  SessionSnapshot,
   SessionSummary,
-} from '@deepseek-ai/dsh-client-runtime/client'
+} from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionJob as JobView } from '@deepseek-ai/dsh-api-session-controller/types'
+import type {} from '@deepseek-ai/dsh-agent-presets/types'
+import type { LegacyConversationSlice } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { SessionStatsProjection } from '@deepseek-ai/dsh-session-stats/client'
 import type {
   ContextPressureProjection,
@@ -38,7 +40,8 @@ export interface ModelIdentity {
 }
 
 export interface SegmentSource {
-  session: ConversationSnapshot
+  session: SessionSnapshot
+  conversation: LegacyConversationSlice | undefined
   /** Whole-log projection, or the window fold when the unit is absent. */
   stats: SessionStatsProjection | null
   usage: TokenUsageProjection | undefined
@@ -62,7 +65,7 @@ type T = TranslateNS<typeof NS>
  * shipped stats line's fallback so assemblies without the `sessionStats`
  * projection still get counts and wall times.
  */
-export function deriveWindowStats(session: ConversationSnapshot): SessionStatsProjection {
+export function deriveWindowStats(conversation: LegacyConversationSlice | undefined): SessionStatsProjection {
   let turns = 0
   let steps = 0
   let llmMs = 0
@@ -72,7 +75,7 @@ export function deriveWindowStats(session: ConversationSnapshot): SessionStatsPr
   let decodeMs = 0
   let decodeTokens = 0
   const seenTurns = new Set<number>()
-  for (const node of session.nodes) {
+  for (const node of conversation?.nodes ?? []) {
     if (node.kind === 'tool-result') {
       if (node.callTime !== null) toolMs += Math.max(0, node.time - node.callTime)
       continue
@@ -114,21 +117,22 @@ export function billedInputTokens(usage: TokenUsageProjection): number {
  * shipped assembly omits provenance, so the projection is the live path).
  */
 export function lastModel(
-  session: ConversationSnapshot,
+  conversation: LegacyConversationSlice | undefined,
   sessionModel: ModelIdentity | undefined,
 ): ModelIdentity | null {
   if (sessionModel !== undefined && sessionModel.model !== null) return sessionModel
-  for (let i = session.nodes.length - 1; i >= 0; i -= 1) {
-    const node = session.nodes[i]
+  const nodes = conversation?.nodes ?? []
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    const node = nodes[i]
     if (node?.kind === 'assistant' && node.provenance !== undefined) return node.provenance
   }
   return null
 }
 
 /** Failed/retried steps visible in the window (durable notices + turn errors). */
-export function errorCount(session: ConversationSnapshot): number {
+export function errorCount(conversation: LegacyConversationSlice | undefined): number {
   let count = 0
-  for (const node of session.nodes) {
+  for (const node of conversation?.nodes ?? []) {
     if (node.kind === 'model-retry' || node.kind === 'turn-error' || node.kind === 'turn-max-tokens') count += 1
   }
   return count
@@ -145,10 +149,10 @@ export function liveJobCount(jobs: readonly JobView[] | undefined): number {
 }
 
 /** Session wall time: first turn start → last turn end (or now while running). */
-export function sessionElapsed(session: ConversationSnapshot, now: number): number | null {
+export function sessionElapsed(conversation: LegacyConversationSlice | undefined, now: number): number | null {
   let start: number | null = null
   let end: number | null = null
-  for (const timing of session.turnTimings.values()) {
+  for (const timing of conversation?.turnTimings.values() ?? []) {
     if (start === null || timing.startTime < start) start = timing.startTime
     const t = timing.endTime ?? now
     if (end === null || t > end) end = t
@@ -243,14 +247,15 @@ export interface UsageHistoryRow {
  * own price-book entry (with peak/off-peak) at the step's wall-clock time.
  */
 export function usageHistory(
-  session: ConversationSnapshot,
+  conversation: LegacyConversationSlice | undefined,
   state: SessionUsageClientState | undefined,
   cost: CostPrices,
   limit = 200,
 ): UsageHistoryRow[] {
   const rows: UsageHistoryRow[] = []
-  for (let i = session.nodes.length - 1; i >= 0 && rows.length < limit; i -= 1) {
-    const node = session.nodes[i]
+  const nodes = conversation?.nodes ?? []
+  for (let i = nodes.length - 1; i >= 0 && rows.length < limit; i -= 1) {
+    const node = nodes[i]
     if (node?.kind !== 'assistant' || node.usage === undefined) continue
     const usage = node.usage as { inputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number; outputTokens?: number } | null | undefined
     if (usage === null || typeof usage !== 'object') continue
@@ -286,10 +291,12 @@ function segmentView(
   config: StatusBarConfig,
   t: T,
 ): SegmentView | null {
-  const { session, stats, usage, pressure, liveRate, jobs, summary, now } = source
+  const { session, conversation, stats, usage, pressure, liveRate, jobs, summary, now } = source
   switch (id) {
     case 'status': {
-      const running = session.running || session.partial !== null || session.runningCalls.length > 0
+      const running = session.running
+        || conversation?.partial != null
+        || (conversation?.runningCalls.length ?? 0) > 0
       const failed = !running && session.lastAgentError !== null
       const state: StatusState = running ? 'running' : failed ? 'error' : 'idle'
       const text = running
@@ -300,7 +307,7 @@ function segmentView(
       return { id, state, text }
     }
     case 'model': {
-      const identity = lastModel(session, source.sessionModel)
+      const identity = lastModel(conversation, source.sessionModel)
       return identity === null ? null : { id, text: identity.model }
     }
     case 'title': {
@@ -315,7 +322,7 @@ function segmentView(
       return { id, text: base ?? cwd }
     }
     case 'agent': {
-      const preset = summary?.agentPreset
+      const preset = summary?.projectionValues?.agentPreset
       return preset ? { id, text: preset } : null
     }
     case 'counts': {
@@ -375,7 +382,7 @@ function segmentView(
       return { id, text: t('bar.tps', { throughput: formatTokensPerSecond(rate) }) }
     }
     case 'sessionTime': {
-      const elapsed = sessionElapsed(session, now)
+      const elapsed = sessionElapsed(conversation, now)
       return elapsed === null ? null : { id, text: t('bar.sessionTime', { duration: formatDuration(elapsed) }) }
     }
     case 'cost': {
@@ -388,7 +395,7 @@ function segmentView(
       }
       // 以下为回退路径：客户端独立装配（无 host 投影）时保持原行为
       if (usage === undefined) return null
-      const model = lastModel(session, source.sessionModel)
+      const model = lastModel(conversation, source.sessionModel)
       const prices = effectivePrices(model, config.cost, now)
       if (prices === null) return null
       if (prices.input <= 0 && prices.cacheRead <= 0 && prices.cacheWrite <= 0 && prices.output <= 0) return null
@@ -405,7 +412,7 @@ function segmentView(
       return count <= 0 ? null : { id, text: t('bar.queue', { count }) }
     }
     case 'errors': {
-      const count = errorCount(session)
+      const count = errorCount(conversation)
       return count <= 0 ? null : { id, text: t('bar.errors', { count }) }
     }
     /* v8 ignore next -- closed SegmentId union */

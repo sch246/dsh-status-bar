@@ -10,7 +10,7 @@
 import { memo, useState } from 'react'
 import { IconDataOutline16, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SessionSummary } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import { modelConfigFor, setModelConfig, useStatusBarConfig, type ModelConfig } from './config.ts'
 import { effectivePrices, usageHistory, type UsageHistoryRow } from './segments.ts'
 import { costBreakdown } from './session-usage-cost.ts'
@@ -129,7 +129,8 @@ function PeakBadge({ config, now, t }: {
 
 export const UsageDialogEntry = memo(function UsageDialogEntry(props: UsageDialogEntryProps) {
   const config = useStatusBarConfig()
-  const { session, useProjection, useSessions, sessionId, t } = props
+  const { useChat, useProjection, useSessions, sessionId, t } = props
+  const conversation = useChat(snapshot => snapshot.legacy)
   const [open, setOpen] = useState(false)
 
   const usage = useProjection('tokenUsage')
@@ -145,7 +146,7 @@ export const UsageDialogEntry = memo(function UsageDialogEntry(props: UsageDialo
 
   const modelConfig = modelConfigFor(config.cost, sessionModel?.model)
   const prices = effectivePrices(sessionModel ?? null, config.cost, now)
-  const rows = usageHistory(session, sessionUsage, config.cost, HISTORY_MAX_ROWS)
+  const rows = usageHistory(conversation, sessionUsage, config.cost, HISTORY_MAX_ROWS)
 
   const billedInput = usage === undefined
     ? 0

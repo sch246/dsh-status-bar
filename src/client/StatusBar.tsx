@@ -13,7 +13,8 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { JobView, SessionSummary } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionJob as JobView } from '@deepseek-ai/dsh-api-session-controller/types'
 import { useStatusBarConfig } from './config.ts'
 import { buildSegments, deriveWindowStats, type SegmentView } from './segments.ts'
 import { NS } from './locales.ts'
@@ -92,7 +93,8 @@ function Segment({ view }: { view: SegmentView }) {
 
 export const StatusBarDockEntry = memo(function StatusBarDockEntry(props: StatusBarDockEntryProps) {
   const config = useStatusBarConfig()
-  const { session, useProjection, useSessions, sessionId, t } = props
+  const { session, useChat, useProjection, useSessions, sessionId, t } = props
+  const conversation = useChat(snapshot => snapshot.legacy)
 
   // Whole-log stats ride the durable projection; assemblies without the unit
   // fall back to the window fold (same field names, same display).
@@ -127,9 +129,9 @@ export const StatusBarDockEntry = memo(function StatusBarDockEntry(props: Status
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [truncated, setTruncated] = useState(false)
 
-  const stats = projected ?? deriveWindowStats(session)
+  const stats = projected ?? deriveWindowStats(conversation)
   const views = config.enabled
-    ? buildSegments({ session, stats, usage, pressure, liveRate, sessionModel, sessionUsage, jobs, summary, now }, config, t)
+    ? buildSegments({ session, conversation, stats, usage, pressure, liveRate, sessionModel, sessionUsage, jobs, summary, now }, config, t)
     : []
   const line = views.map(view => view.text).join(' | ')
 

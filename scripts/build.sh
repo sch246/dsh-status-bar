@@ -54,8 +54,14 @@ fi
 #       effect). ─────────────────────────────────────────────────────────────
 link_dir() {
   local link="$1" target="$2"
-  if [ -e "$link" ]; then return 0; fi
   if [ ! -e "$target" ]; then echo "build: dependency target missing: $target" >&2; return 1; fi
+  if [ -L "$link" ]; then
+    if [ "$(readlink "$link")" = "$target" ]; then return 0; fi
+    rm "$link"
+  elif [ -e "$link" ]; then
+    echo "build: refusing to replace non-symlink dependency: $link" >&2
+    return 1
+  fi
   mkdir -p "$(dirname "$link")"
   ln -s "$target" "$link"
 }
@@ -77,10 +83,11 @@ fi
 mkdir -p "$ROOT/node_modules/@deepseek-ai"
 # Subpath imports resolve straight to the checkout's lib/types (no base-package
 # link, so no junction lands inside a linked package dir).
-link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-runtime/client" "$CHECKOUT/packages/client/runtime/lib/types/client"
 link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-ui-slots" "$CHECKOUT/packages/client/ui-slots"
 link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-ui-primitives" "$CHECKOUT/packages/client/ui-primitives"
+link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-ui-chat/client" "$CHECKOUT/packages/client/ui-chat/lib/types/client"
 link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-ui-conversation/client" "$CHECKOUT/packages/client/ui-conversation/lib/types/client"
+link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-ui-session/client" "$CHECKOUT/packages/client/ui-session/lib/types/client"
 link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-ui-settings/client" "$CHECKOUT/packages/client/ui-settings/lib/types/client"
 link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-locale/client" "$CHECKOUT/packages/client/locale/lib/types/client"
 link_dir "$ROOT/node_modules/@deepseek-ai/dsh-client-connection/client" "$CHECKOUT/packages/client/connection/lib/types/client"

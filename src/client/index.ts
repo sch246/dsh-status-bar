@@ -15,7 +15,9 @@ import { UsageDialogEntry } from './UsageDialog.tsx'
 // Type-only: the locale plugin's Context merge (ctx.locale) and the SlotMap
 // merges that declare the conversation.* / settings.* seats.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 
 /** Structural slots face (register/inject) — matches the runtime SlotRegistry. */

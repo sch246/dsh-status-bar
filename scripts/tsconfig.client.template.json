@@ -30,6 +30,9 @@
     ],
     "noEmitOnError": true,
     "paths": {
+      "@deepseek-ai/dsh-api-session-controller/client": ["__CHECKOUT__/packages/api/session-controller/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-api-session-controller/types": ["__CHECKOUT__/packages/api/session-controller/lib/types/types.d.ts"],
+      "@deepseek-ai/dsh-agent-presets/types": ["__CHECKOUT__/packages/preset/agent-presets/lib/types/types.d.ts"],
       "@deepseek-ai/dsh-session-projection/types": ["__CHECKOUT__/packages/session/session-projection/lib/types/types.d.ts"]
     }
   },
