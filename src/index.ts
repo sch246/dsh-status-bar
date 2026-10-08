@@ -3,13 +3,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-host-webserver'
+import type {} from '@deepseek-ai/dsh-client-connection'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { sessionModelProjectionDefinition } from './model-projection.ts'
 import { sessionUsageProjectionDefinition } from './session-usage.ts'
 import { ledgerDataDir, UsageLedger, type UsagePeriod } from './usage-ledger.ts'
 
 export const name = '@bananiceee/dsh-status-bar'
-export const inject = ['sessionProjections', 'webServer']
+export const inject = ['sessionProjections', 'webServer', 'connection']
 
 function json(res: import('node:http').ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
@@ -47,6 +48,11 @@ export function apply(ctx: Context): void {
     kind: 'prefix',
     path: '/status-bar/api',
     handler: async (req, res) => {
+      const rejection = ctx.connection.requestRejection(req)
+      if (rejection !== undefined) {
+        json(res, rejection, { error: rejection === 401 ? 'unauthorized' : 'forbidden' })
+        return
+      }
       const url = new URL(req.url ?? '/', 'http://127.0.0.1')
       if (url.pathname !== '/status-bar/api/usage') {
         json(res, 404, { error: 'not-found' })

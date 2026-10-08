@@ -31,7 +31,7 @@ pnpm run remove -- --remove
 
 各段数据来源见 [英文参考表](README.md#preferences-and-telemetry)。实时吞吐来自官方瞬态 Assistant 流，重试按 attempt 身份重置，结束后归零；队列来自原生 Composer 输入状态。模型和逐模型用量来自合法 Session 事件投影，统计、token、上下文、任务沿用原生公开数据。
 
-用量弹窗包含 token 汇总、近期步骤与本地用量图。图表只请求 Harness 同源 `/status-bar/api/usage`。插件不会向外部发送请求，也不读取凭据。
+用量弹窗包含 token 汇总、近期步骤与本地用量图。图表只请求 Harness 同源 `/status-bar/api/usage`。原生 Connection 服务在返回任何图表数据前执行 Host/Origin 检查和浏览器认证；关闭认证时仍执行 Host/Origin 检查。插件不会向外部发送请求，也不读取凭据。
 
 Host 历史位于 `<DSH_HOME>/dsh-status-bar/usage.jsonl`，默认 `~/.dsh/dsh-status-bar/usage.jsonl`。字段仅为时间戳、模型 id、输入/缓存读取/缓存写入/输出 token 数，不保存 prompt、response 或文件内容。路径与记录格式继承保留的 0.1.6 部署；Home 不变时无物理迁移。Home 改变时，应在停止旧写入方后明确复制这一账本到新 Home 的对应位置；不要为遥测复制 Session 对话。卸载保留账本与浏览器偏好。
 

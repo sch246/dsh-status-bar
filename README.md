@@ -49,7 +49,7 @@ The dedicated Status Bar settings page and composer gear share `localStorage["ds
 | Queue | Native Composer input queue |
 | Errors | Visible retry, failure and token-limit nodes |
 
-The usage dialog includes token totals, recent step history and a local usage chart. All chart requests stay on the Harness origin at `/status-bar/api/usage`. The plugin makes no external outbound request and reads no credentials.
+The usage dialog includes token totals, recent step history and a local usage chart. All chart requests stay on the Harness origin at `/status-bar/api/usage`. The native Connection service applies its Host/Origin fence and browser authentication before any chart data is returned, including the Host/Origin fence when authentication is disabled. The plugin makes no external outbound request and reads no credentials.
 
 Host history stays at `<DSH_HOME>/dsh-status-bar/usage.jsonl` (default `~/.dsh/dsh-status-bar/usage.jsonl`). Its only fields are timestamp, model identifier and input/cache-read/cache-write/output token counts. It stores no prompt, response or file content. The path and record format match the retained 0.1.6 deployment; keeping the same Home preserves history without a physical migration. If deployment changes Home, explicitly copy this one ledger to the corresponding path after stopping the old writer. Do not copy Session conversation data for telemetry. Uninstall leaves the ledger and browser preferences intact.
 
