@@ -8,7 +8,7 @@
  */
 
 import { memo, useState } from 'react'
-import { IconDataOutline16, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconDataOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import { modelConfigFor, setModelConfig, useStatusBarConfig, type ModelConfig } from './config.ts'
@@ -174,7 +174,7 @@ export const UsageDialogEntry = memo(function UsageDialogEntry(props: UsageDialo
         aria-label={t('usage.title')}
         onClick={() => setOpen(true)}
       >
-        <IconDataOutline16 />
+        <IconDataOutlineRegular />
       </button>
       <Modal
         open={open}

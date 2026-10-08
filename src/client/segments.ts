@@ -9,8 +9,8 @@ import type {
   SessionSnapshot,
   SessionSummary,
 } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionJob as JobView } from '@deepseek-ai/dsh-api-session-controller/types'
-import type {} from '@deepseek-ai/dsh-agent-presets/types'
+import type { JobView } from '@deepseek-ai/dsh-api-job-controller/client'
+import type {} from '@deepseek-ai/dsh-agent-preset-registry/types'
 import type { LegacyConversationSlice } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { SessionStatsProjection } from '@deepseek-ai/dsh-session-stats/client'
 import type {
@@ -33,7 +33,7 @@ export interface SegmentView {
   text: string
 }
 
-/** Last model identity (projection first, node provenance as fallback). */
+/** Last model identity (projection first, node providerMetadata as fallback). */
 export interface ModelIdentity {
   provider: string
   model: string
@@ -42,11 +42,13 @@ export interface ModelIdentity {
 export interface SegmentSource {
   session: SessionSnapshot
   conversation: LegacyConversationSlice | undefined
+  /** Pending next-turn messages from the official Conversation input state. */
+  queueCount: number
   /** Whole-log projection, or the window fold when the unit is absent. */
   stats: SessionStatsProjection | null
   usage: TokenUsageProjection | undefined
   pressure: ContextPressureProjection | undefined
-  /** Live generation rate from this plugin's host-side statusBarLiveTokenUsage fold (stream estimate, carried while idle). */
+  /** Live generation rate from official Client transient chunks; zero while idle. */
   liveRate: number | undefined
   /** Last model identity from the host-side sessionModel projection. */
   sessionModel: ModelIdentity | undefined
@@ -113,8 +115,8 @@ export function billedInputTokens(usage: TokenUsageProjection): number {
 
 /**
  * Last model identity: the host `sessionModel` projection when served,
- * falling back to the window's last assistant node with provenance (the
- * shipped assembly omits provenance, so the projection is the live path).
+ * falling back to the window's last assistant node with providerMetadata (the
+ * shipped assembly omits providerMetadata, so the projection is the live path).
  */
 export function lastModel(
   conversation: LegacyConversationSlice | undefined,
@@ -124,7 +126,7 @@ export function lastModel(
   const nodes = conversation?.nodes ?? []
   for (let i = nodes.length - 1; i >= 0; i -= 1) {
     const node = nodes[i]
-    if (node?.kind === 'assistant' && node.provenance !== undefined) return node.provenance
+    if (node?.kind === 'assistant' && node.providerMetadata !== undefined) return node.providerMetadata
   }
   return null
 }
@@ -243,7 +245,7 @@ export interface UsageHistoryRow {
  * Recent per-step usage rows from the settled window: the last assistant
  * nodes that carried provider-reported usage, newest first. Each step's cost
  * is priced with the model that ACTUALLY produced that step (from the host
- * `sessionUsage` fold, node provenance as fallback), applying that model's
+ * `sessionUsage` fold, node providerMetadata as fallback), applying that model's
  * own price-book entry (with peak/off-peak) at the step's wall-clock time.
  */
 export function usageHistory(
@@ -264,8 +266,8 @@ export function usageHistory(
     const cacheWrite = usage.cacheWriteTokens ?? 0
     const output = usage.outputTokens ?? 0
     if (input <= 0 && output <= 0) continue
-    const model = stepModel(state, node.seq, node.provenance)
-    const costRow = stepCost(state, node.seq, node.provenance, {
+    const model = stepModel(state, node.seq, node.providerMetadata)
+    const costRow = stepCost(state, node.seq, node.providerMetadata, {
       inputTokens: usage.inputTokens ?? 0,
       cacheReadTokens: cacheRead,
       cacheWriteTokens: cacheWrite,
@@ -408,7 +410,7 @@ function segmentView(
       return count <= 0 ? null : { id, text: t('bar.jobs', { count }) }
     }
     case 'queue': {
-      const count = session.queue.length
+      const count = source.queueCount
       return count <= 0 ? null : { id, text: t('bar.queue', { count }) }
     }
     case 'errors': {

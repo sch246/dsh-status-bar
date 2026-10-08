@@ -1,6 +1,6 @@
 /**
  * The status bar itself: a composer-dock entry that shadows the shipped
- * `stats` cell (id 'stats', lower priority) and renders the configurable
+ * `activity` cell (lower priority) and renders the configurable
  * segment line. Unloading the plugin restores the built-in stats line.
  *
  * Layout mirrors the shipped row: block, centered, 12/20 tertiary text,
@@ -12,9 +12,9 @@
 
 import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionJob as JobView } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { JobView, JobsSnapshot } from '@deepseek-ai/dsh-api-job-controller/client'
 import { useStatusBarConfig } from './config.ts'
 import { buildSegments, deriveWindowStats, type SegmentView } from './segments.ts'
 import { NS } from './locales.ts'
@@ -22,7 +22,13 @@ import './projections.ts'
 
 /** Full props for the composer-dock entry (owner InputZone + standard kit + locale). */
 export type StatusBarDockEntryProps =
-  PropsRuntime<'conversation.composer.dock'> & PropsLocale<typeof NS>
+  PropsRuntime<'conversation.composer.dock'> & PropsLocale<typeof NS> & InjectFace<StatusBarInjected>
+
+/** Native jobs mirror and lifecycle-owned roster watch. */
+export interface StatusBarInjected {
+  hooks: { jobs: { getSnapshot(): JobsSnapshot; subscribe(listener: () => void): () => void } }
+  watchRows: (sessionId: StatusBarDockEntryProps['sessionId']) => () => void
+}
 
 const STATUS_DOT: Record<'running' | 'idle' | 'error', string> = {
   running: '#e8b339',
@@ -42,8 +48,8 @@ function StatusDot({ state }: { state: 'running' | 'idle' | 'error' }) {
 }
 
 /**
- * Trailing-edge throttle for the live TPS figure. The host emits a
- * `statusBarLiveTokenUsage` projection update on every stream chunk —
+ * Trailing-edge throttle for the live TPS figure. The Client receives an
+ * official transient event update on every stream chunk —
  * potentially many times per second — so the bar would otherwise re-render
  * the segment at stream rate. This keeps the displayed value at most one
  * refresh per `intervalMs` while always converging to the latest measurement:
@@ -93,27 +99,27 @@ function Segment({ view }: { view: SegmentView }) {
 
 export const StatusBarDockEntry = memo(function StatusBarDockEntry(props: StatusBarDockEntryProps) {
   const config = useStatusBarConfig()
-  const { session, useChat, useProjection, useSessions, sessionId, t } = props
+  const { useSession, useChat, useInput, useStatusBarLiveRate, useProjection, useSessions, sessionId, useJobs, watchRows, t } = props
+  const session = useSession(snapshot => snapshot)
   const conversation = useChat(snapshot => snapshot.legacy)
+  const queueCount = useInput(snapshot => snapshot.queue.length)
 
   // Whole-log stats ride the durable projection; assemblies without the unit
   // fall back to the window fold (same field names, same display).
   const projected = useProjection('sessionStats')
   const usage = useProjection('tokenUsage')
   const pressure = useProjection('contextPressure')
-  // The live rate is emitted once per stream chunk; throttle the displayed
-  // figure to at most one refresh per 500ms. The key is this plugin's own
-  // (never shared with the dsh-web-ui family's separate `liveTokenUsage`
-  // feed), so the bar's speed is independent of which peer plugins are loaded.
-  const liveRate = useThrottled(useProjection('statusBarLiveTokenUsage')?.tokensPerSecond, 500)
+  const liveRate = useThrottled(useStatusBarLiveRate(rate => rate), 500)
   const sessionModelValue = useProjection('sessionModel')
   const sessionModel = sessionModelValue !== undefined && sessionModelValue.model !== null
     ? { provider: sessionModelValue.provider ?? 'unknown', model: sessionModelValue.model }
     : undefined
   const sessionUsage = useProjection('sessionUsage')
-  const jobs: readonly JobView[] | undefined = useSessions(
-    state => state.jobsBySession[sessionId],
-  )
+  const jobs: readonly JobView[] | undefined = useJobs(state => state.rows[sessionId])
+  useEffect(() => {
+    if (!config.enabled || !config.segments.includes('jobs')) return
+    return watchRows(sessionId)
+  }, [config.enabled, config.segments, sessionId, watchRows])
   const summary: SessionSummary | undefined = useSessions(state => state.byId[sessionId])
 
   // The sessionTime segment ticks once per second while the session runs.
@@ -131,7 +137,7 @@ export const StatusBarDockEntry = memo(function StatusBarDockEntry(props: Status
 
   const stats = projected ?? deriveWindowStats(conversation)
   const views = config.enabled
-    ? buildSegments({ session, conversation, stats, usage, pressure, liveRate, sessionModel, sessionUsage, jobs, summary, now }, config, t)
+    ? buildSegments({ session, conversation, queueCount, stats, usage, pressure, liveRate, sessionModel, sessionUsage, jobs, summary, now }, config, t)
     : []
   const line = views.map(view => view.text).join(' | ')
 

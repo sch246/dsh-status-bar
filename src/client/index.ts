@@ -1,17 +1,18 @@
 /**
  * dsh-status-bar client entry: installs the bar's stylesheet and locale, then
  * registers three surfaces —
- *  1. `conversation.composer.dock` id 'stats' at a LOWER priority: shadows the
- *     shipped stats line while this plugin is live (restores on unload).
+ *  1. `conversation.composer.dock` activity/usage entries: lifecycle-owned
+ *     replacement of the shipped statistics (restored on unload).
  *  2. `conversation.input.right`: the quick-toggle gear menu.
  *  3. `settings.section`: the management page.
  */
 
 import { en, NS, zh } from './locales.ts'
-import { StatusBarDockEntry } from './StatusBar.tsx'
+import { StatusBarDockEntry, type StatusBarInjected } from './StatusBar.tsx'
 import { QuickMenuEntry } from './QuickMenu.tsx'
 import { SettingsSection } from './SettingsSection.tsx'
 import { UsageDialogEntry } from './UsageDialog.tsx'
+import { createLiveRateSource } from './live-rate.ts'
 // Type-only: the locale plugin's Context merge (ctx.locale) and the SlotMap
 // merges that declare the conversation.* / settings.* seats.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -20,20 +21,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 
-/** Structural slots face (register/inject) — matches the runtime SlotRegistry. */
-type SlotsService = {
-  inject(key: string, callback: () => () => void): () => void
-  register(options: Record<string, unknown>, component: unknown): () => void
-}
-
-type ClientContext = {
-  slots: SlotsService
-  locale: {
-    register(ns: string, dictionaries: { zh: Record<string, string>; en: Record<string, string> }): void
-    bind(ns: string): (key: string, params?: Record<string, string | number>) => string
-  }
-  effect(fn: () => void | (() => void), label: string): void
-}
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-api-job-controller/client'
 
 /** Bar + manager styles. Class names are prefixed `dsb-` to stay collision-free. */
 const STYLES = `
@@ -763,16 +753,20 @@ function installStyles(): () => void {
 }
 
 /** Client services required by this plugin. */
-export const inject = ['slots', 'locale']
+export const inject = ['slots', 'locale', 'uiSession', 'jobs']
 
 /** Register the bar, the quick menu, and the management page. */
-export function apply(ctx: ClientContext): void {
+export function apply(ctx: Context): void {
+  ctx.effect(() => ctx.uiSession.provide({
+    hooks: ['statusBarLiveRate'],
+    resolve: binding => ({ hooks: { statusBarLiveRate: createLiveRateSource(binding.eventSource) } }),
+  }), 'dsh-status-bar: live throughput')
   ctx.effect(installStyles, 'dsh-status-bar: styles')
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-status-bar: locale')
 
-  // The bar shadows the shipped `stats` cell: same id, lower priority, so it
-  // renders while this plugin is live and the built-in line returns on unload.
-  ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({ name: 'conversation.composer.dock', id: 'stats', priority: -1, order: 0, locale: NS }, StatusBarDockEntry))
+  // Native statistics use separate activity and usage entries.
+  ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({ name: 'conversation.composer.dock', id: 'activity', priority: -1, order: 0, locale: NS, inject: (): StatusBarInjected => ({ hooks: { jobs: ctx.jobs.state }, watchRows: sessionId => ctx.jobs.watchRows(sessionId) }) }, StatusBarDockEntry))
+  ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({ name: 'conversation.composer.dock', id: 'usage', priority: -1, order: 1 }, () => null))
   // Quick-toggle gear at the right end of the composer tool row, next to it
   // the usage & cost dialog button.
   ctx.slots.inject('conversation.input.right', () => ctx.slots.register({ name: 'conversation.input.right', id: 'status-bar-quick', order: 950, locale: NS }, QuickMenuEntry))

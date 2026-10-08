@@ -221,8 +221,8 @@ function load(): StatusBarConfig {
       : migrateCost(parsed)
     return {
       enabled: parsed.enabled !== false,
-      wrap: parsed.wrap === true,
-      segments: segments.length > 0 ? segments : DEFAULT_CONFIG.segments,
+      wrap: parsed.wrap !== false,
+      segments,
       cost,
     }
   } catch {

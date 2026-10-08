@@ -258,10 +258,9 @@ export const SettingsSection = memo(function SettingsSection(props: SettingsSect
   }
 
   const modelNames = Object.keys(config.cost.models)
-  const currentModel = useSessions(state =>
-    state.current !== undefined
-      ? state.byId[state.current]?.projectionValues?.sessionModel?.model ?? undefined
-      : undefined)
+  const currentModel = useSessions(state => Object.values(state.byId)
+    .find(session => (session.retainedBy.mainView ?? 0) > 0)
+    ?.projectionValues?.sessionModel?.model ?? undefined)
   const currentPricing = effectivePrices(
     currentModel !== undefined ? { provider: 'unknown', model: currentModel } : null,
     config.cost,

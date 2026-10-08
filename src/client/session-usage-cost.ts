@@ -73,14 +73,14 @@ export function costBreakdown(
 
 /**
  * Model identity for one step: the host `sessionUsage` fold's `bySeq` entry
- * when present, falling back to the node's own provenance, else null.
+ * when present, falling back to the node's own providerMetadata, else null.
  */
 export function stepModel(
   state: SessionUsageClientState | undefined,
   seq: number,
-  provenance: { provider: string; model: string } | undefined,
+  providerMetadata: { provider: string; model: string } | undefined,
 ): ModelIdentity | null {
-  return state?.bySeq[String(seq)] ?? provenance ?? null
+  return state?.bySeq[String(seq)] ?? providerMetadata ?? null
 }
 
 /**
@@ -92,7 +92,7 @@ export function stepModel(
 export function stepCost(
   state: SessionUsageClientState | undefined,
   seq: number,
-  provenance: { provider: string; model: string } | undefined,
+  providerMetadata: { provider: string; model: string } | undefined,
   usage: {
     inputTokens: number
     cacheReadTokens: number
@@ -101,7 +101,7 @@ export function stepCost(
   },
   cost: CostPrices,
 ): number | null {
-  const model = stepModel(state, seq, provenance)
+  const model = stepModel(state, seq, providerMetadata)
   if (model === null) return null
   const at = state?.bySeq[String(seq)]?.time ?? Date.now()
   const prices = effectivePrices(model, cost, at)
