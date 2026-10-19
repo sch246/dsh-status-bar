@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const checkout = process.env.DSH_CHECKOUT
 if (!checkout || !isAbsolute(checkout) || !existsSync(join(checkout, 'tsconfig.base.json'))) throw new Error('DSH_CHECKOUT must select an absolute Harness source checkout')
+if (lstatSync(join(root, 'node_modules'), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('Use an owned node_modules directory with dependency leaf links')
 const compiler = join(root, 'node_modules/typescript/bin/tsc')
 const ts = await import(compiler.replace('/bin/tsc', '/lib/typescript.js'))
 const parsed = ts.default.readConfigFile(join(checkout, 'tsconfig.base.json'), ts.default.sys.readFile)

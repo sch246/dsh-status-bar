@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-此 Bundle 增强 DeepSeek Harness 原生 Composer，提供 17 个可独立开关、排序的遥测段。精确支持 Harness `0.2.1-alpha.1` 与 Cordis `4.0.5-alpha.1`。插件不拥有 Harness 源码补丁或逆向收据。
+此 Bundle 增强 DeepSeek Harness 原生 Composer，提供 17 个可独立开关、排序的遥测段。精确支持 Harness `0.2.1-rc.2` 与 Cordis `4.0.5`。插件不拥有 Harness 源码补丁或逆向收据。
 
 默认启用状态、模型、回合/步骤、耗时、速度、缓存命中、token、上下文、实时吞吐、会话时间、任务、队列、错误 13 段；标题、工作目录、预设、估算费用默认关闭。缺少数据的段不显示。默认换行，并将每段限制在 Composer 宽度内。
 

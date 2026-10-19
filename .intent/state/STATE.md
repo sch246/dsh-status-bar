@@ -52,6 +52,6 @@ The installed-profile retention decision selects this contribution for alpha.2 r
 
 ## Current migration route
 
-The authorized 2026-10-08 upgrade candidate targets Harness `0.2.1-alpha.1`. Build, install, inspection and removal commands are maintained in [README.md](../../README.md); the installer requires explicit absolute `DSH_CHECKOUT` and `DSH_HOME` and an explicit profile. This candidate uses official transient Session events for live throughput, native input state for queues, native job rosters, and lifecycle registrations for both official composer statistic entries. It owns no Host patch.
+The authorized upgrade candidate targets Harness `0.2.1-rc.2`. Build, install, inspection and removal commands are maintained in [README.md](../../README.md); the installer requires explicit absolute `DSH_CHECKOUT` and `DSH_HOME` and an explicit profile. This candidate uses official transient Session events for live throughput, native input state for queues, native job rosters, and lifecycle registrations for both official composer statistic entries. It owns no Host patch.
 
 Browser preferences remain at `dsh.statusBar.v1`; token history remains at `<DSH_HOME>/dsh-status-bar/usage.jsonl`, with the same token-only record fields as the retained 0.1.6 implementation. No physical data migration is needed when Home stays unchanged. A changed Home requires an explicit copy of this one ledger after the old writer stops. Build and installation evidence do not constitute browser acceptance or an accepted realization lock.

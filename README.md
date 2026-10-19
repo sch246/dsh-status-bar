@@ -2,7 +2,7 @@
 
 [中文](README.zh.md)
 
-This Bundle enhances the native DeepSeek Harness composer with 17 independently selectable and reorderable telemetry segments. It supports exactly Harness `0.2.1-alpha.1` and Cordis `4.0.5-alpha.1`. The plugin owns no Harness source patch or reversal receipt.
+This Bundle enhances the native DeepSeek Harness composer with 17 independently selectable and reorderable telemetry segments. It supports exactly Harness `0.2.1-rc.2` and Cordis `4.0.5`. The plugin owns no Harness source patch or reversal receipt.
 
 The default bar shows available status, model, counts, durations, speeds, cache hit, tokens, context, live throughput, session time, jobs, queue and errors. Title, workspace, agent preset and estimated cost are optional. Missing telemetry stays hidden. Wrapping is enabled by default and bounds each segment to the composer width.
 
