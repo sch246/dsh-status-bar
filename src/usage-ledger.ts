@@ -29,8 +29,11 @@ export interface BucketUsage {
   output: number
 }
 
+/** Milliseconds in one hour bucket. */
+const HOUR_MS = 3_600_000
+
 /** How long the in-memory ledger keeps history (rolling window). */
-const RETENTION_MS = 120 * 24 * 60 * 60 * 1_000
+const RETENTION_MS = 120 * 24 * HOUR_MS
 
 export type UsagePeriod = 'day' | 'week' | 'month'
 
@@ -39,6 +42,21 @@ function hourKey(time: number): string {
   const d = new Date(time)
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}`
+}
+
+/** Parse a local 'YYYY-MM-DDTHH' bucket key back to epoch ms (NaN if invalid). */
+function parseHourKey(key: string): number {
+  return Number(new Date(`${key}:00`))
+}
+
+/** True when the entire hour bucket [time, time + HOUR_MS) lies before cutoff. */
+function isExpiredHourKey(key: string, cutoff: number): boolean {
+  const time = parseHourKey(key)
+  return Number.isNaN(time) || time + HOUR_MS <= cutoff
+}
+
+function warnLedger(action: string, error: unknown): void {
+  console.warn(`[dsh-status-bar] usage ledger ${action}:`, error)
 }
 
 function emptyUsage(): BucketUsage {
@@ -69,6 +87,7 @@ export class UsageLedger {
       const cutoff = Date.now() - RETENTION_MS
       let lineCount = 0
       let stale = 0
+      let malformed = 0
       for (const line of readFileSync(this.file, 'utf8').split('\n')) {
         if (line.trim().length === 0) continue
         lineCount += 1
@@ -76,6 +95,7 @@ export class UsageLedger {
         try {
           record = JSON.parse(line) as UsageRecord
         } catch {
+          malformed += 1
           continue
         }
         if (record.t < cutoff) {
@@ -84,11 +104,15 @@ export class UsageLedger {
         }
         this.ingest(record)
       }
+      if (malformed > 0) {
+        warnLedger('skipped malformed lines', `${malformed} of ${lineCount} line(s) in ${this.file}`)
+      }
       // Rewrite the file when the stale tail is significant (keeps the
       // durable file bounded without per-event rewriting).
       if (stale > 0 && stale > lineCount / 4) this.rewriteFile()
-    } catch {
+    } catch (error) {
       // A corrupt/unreadable ledger must never block plugin startup.
+      warnLedger('load failed', error)
     }
   }
 
@@ -96,16 +120,17 @@ export class UsageLedger {
     const lines: string[] = []
     const cutoff = Date.now() - RETENTION_MS
     for (const [key, models] of this.hourly) {
-      const time = Number(new Date(`${key.replace('T', 'T')}:00`))
-      if (Number.isNaN(time) || time < cutoff) continue
+      if (isExpiredHourKey(key, cutoff)) continue
+      const time = parseHourKey(key)
       for (const [model, usage] of models) {
         lines.push(JSON.stringify({ t: time, model, ...usage }))
       }
     }
     try {
       writeFileSync(this.file, lines.join('\n') + (lines.length > 0 ? '\n' : ''), 'utf8')
-    } catch {
+    } catch (error) {
       // best-effort compaction
+      warnLedger('compaction failed', error)
     }
   }
 
@@ -127,8 +152,9 @@ export class UsageLedger {
     this.ingest(record)
     try {
       appendFileSync(this.file, `${JSON.stringify(record)}\n`, 'utf8')
-    } catch {
+    } catch (error) {
       // persistence failure must not break the session feed
+      warnLedger('append failed', error)
     }
   }
 
@@ -145,9 +171,8 @@ export class UsageLedger {
     // Rolling cleanup (amortized: a few maps per new hour).
     if (this.hourly.size > 24 * 130) {
       const cutoff = Date.now() - RETENTION_MS
-      for (const [key2, models2] of this.hourly) {
-        if (Date.now() - Number(new Date(`${key2}T00:00`)) < cutoff) continue
-        if (models2.size === 0) this.hourly.delete(key2)
+      for (const key2 of this.hourly.keys()) {
+        if (isExpiredHourKey(key2, cutoff)) this.hourly.delete(key2)
       }
     }
   }
